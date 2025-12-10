@@ -1,0 +1,192 @@
+#!/bin/bash
+# ============================================
+# Portfolio Copilot Script Linux
+# Auteur : Ouijdane Bouazzaoui
+# Objectif : Analyse avancée et reporting du portfolio
+# ============================================
+
+# ====== VARIABLES ======
+LOG_FILE="$HOME/copilot_portfolio.log"
+PORTFOLIO_DIR="$HOME/MonPortfolio"
+BACKUP_DIR="$HOME/portfolio_backup"
+REPORT_FILE="$HOME/portfolio_report.html"
+USER_NAME=$(whoami)
+DATE=$(date +"%Y-%m-%d %H:%M:%S")
+
+# ====== FONCTION LOG ======
+log() {
+    echo "[$(date +"%Y-%m-%d %H:%M:%S")] $1" | tee -a $LOG_FILE
+}
+
+# ====== HEADER ======
+header() {
+    clear
+    echo "=========================================="
+    echo "   PORTFOLIO COPILOT SCRIPT"
+    echo "   Utilisateur : $USER_NAME"
+    echo "   Date : $DATE"
+    echo "=========================================="
+}
+
+# ====== MENU PRINCIPAL ======
+main_menu() {
+    echo
+    echo "1) Info système"
+    echo "2) Lister fichiers du portfolio"
+    echo "3) Créer backup"
+    echo "4) Rechercher fichiers"
+    echo "5) Espace disque"
+    echo "6) Générer rapport HTML"
+    echo "7) Visualiser stats ASCII"
+    echo "8) Quitter"
+    echo
+    read -p "Choisissez une option [1-8] : " option
+    case $option in
+        1) system_info ;;
+        2) list_files ;;
+        3) backup_files ;;
+        4) search_files ;;
+        5) disk_usage ;;
+        6) generate_report ;;
+        7) ascii_stats ;;
+        8) exit_script ;;
+        *) echo "Option invalide!" ; main_menu ;;
+    esac
+}
+
+# ====== INFO SYSTEME ======
+system_info() {
+    header
+    echo "------ Informations Système ------"
+    echo "Nom de l'hôte : $(hostname)"
+    echo "Utilisateur : $USER_NAME"
+    echo "Système : $(uname -s) $(uname -r)"
+    echo "Architecture : $(uname -m)"
+    echo "CPU : $(lscpu | grep 'Model name' | awk -F ':' '{print $2}')"
+    echo "Mémoire : $(free -h | grep Mem | awk '{print $2}')"
+    log "Consultation info système"
+    read -p "Entrée pour revenir au menu..."
+    main_menu
+}
+
+# ====== LISTER FICHIERS ======
+list_files() {
+    header
+    if [ -d "$PORTFOLIO_DIR" ]; then
+        echo "------ Fichiers dans $PORTFOLIO_DIR ------"
+        ls -lh $PORTFOLIO_DIR
+        log "Liste fichiers portfolio"
+    else
+        echo "Dossier portfolio non trouvé!"
+        log "Erreur : dossier portfolio non trouvé"
+    fi
+    read -p "Entrée pour revenir au menu..."
+    main_menu
+}
+
+# ====== BACKUP ======
+backup_files() {
+    header
+    if [ ! -d "$PORTFOLIO_DIR" ]; then
+        echo "Dossier portfolio non trouvé!"
+        log "Erreur backup"
+    else
+        mkdir -p $BACKUP_DIR
+        BACKUP_NAME="copilot_backup_$(date +%Y%m%d_%H%M%S).tar.gz"
+        tar -czf $BACKUP_DIR/$BACKUP_NAME -C $PORTFOLIO_DIR .
+        echo "Backup créé : $BACKUP_DIR/$BACKUP_NAME"
+        log "Backup créé : $BACKUP_NAME"
+    fi
+    read -p "Entrée pour revenir au menu..."
+    main_menu
+}
+
+# ====== RECHERCHER FICHIERS ======
+search_files() {
+    header
+    read -p "Entrez l'extension à rechercher (ex: .html) : " ext
+    if [ -d "$PORTFOLIO_DIR" ]; then
+        echo "Fichiers trouvés :"
+        find $PORTFOLIO_DIR -type f -name "*$ext"
+        log "Recherche fichiers $ext"
+    else
+        echo "Dossier portfolio non trouvé!"
+        log "Erreur recherche"
+    fi
+    read -p "Entrée pour revenir au menu..."
+    main_menu
+}
+
+# ====== ESPACE DISQUE ======
+disk_usage() {
+    header
+    echo "------ Espace disque ------"
+    df -h | grep -E '^/dev/'
+    log "Vérification espace disque"
+    read -p "Entrée pour revenir au menu..."
+    main_menu
+}
+
+# ====== GENERER RAPPORT HTML ======
+generate_report() {
+    header
+    if [ ! -d "$PORTFOLIO_DIR" ]; then
+        echo "Dossier portfolio non trouvé!"
+        log "Erreur génération rapport"
+    else
+        TOTAL_FILES=$(find $PORTFOLIO_DIR -type f | wc -l)
+        TOTAL_SIZE=$(du -sh $PORTFOLIO_DIR | awk '{print $1}')
+        HTML_CONTENT="<html><head><title>Rapport Portfolio</title></head><body>"
+        HTML_CONTENT+="<h1>Rapport du Portfolio - $USER_NAME</h1>"
+        HTML_CONTENT+="<p>Total fichiers : $TOTAL_FILES</p>"
+        HTML_CONTENT+="<p>Taille totale : $TOTAL_SIZE</p>"
+        HTML_CONTENT+="<ul>"
+        for f in $(find $PORTFOLIO_DIR -type f); do
+            SIZE=$(du -h $f | awk '{print $1}')
+            HTML_CONTENT+="<li>$f - $SIZE</li>"
+        done
+        HTML_CONTENT+="</ul></body></html>"
+        echo $HTML_CONTENT > $REPORT_FILE
+        echo "Rapport généré : $REPORT_FILE"
+        log "Rapport HTML généré"
+    fi
+    read -p "Entrée pour revenir au menu..."
+    main_menu
+}
+
+# ====== STATS ASCII ======
+ascii_stats() {
+    header
+    if [ ! -d "$PORTFOLIO_DIR" ]; then
+        echo "Dossier portfolio non trouvé!"
+    else
+        echo "------ Stats des fichiers par extension ------"
+        declare -A EXT_COUNT
+        for f in $(find $PORTFOLIO_DIR -type f); do
+            ext="${f##*.}"
+            EXT_COUNT[$ext]=$(( ${EXT_COUNT[$ext]:-0} + 1 ))
+        done
+        for e in "${!EXT_COUNT[@]}"; do
+            count=${EXT_COUNT[$e]}
+            bar=$(printf "%0.s#" $(seq 1 $count))
+            printf "%-10s [%3d] %s\n" $e $count "$bar"
+        done
+        log "Stats ASCII affichées"
+    fi
+    read -p "Entrée pour revenir au menu..."
+    main_menu
+}
+
+# ====== QUITTER ======
+exit_script() {
+    header
+    echo "Merci d'avoir utilisé le Copilot Script!"
+    log "Script terminé"
+    exit 0
+}
+
+# ====== SCRIPT PRINCIPAL ======
+header
+while true; do
+    main_menu
+done
